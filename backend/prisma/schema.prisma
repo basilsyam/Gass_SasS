@@ -1,0 +1,199 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+}
+
+model Owner {
+  id           String         @id @default(uuid()) @db.Uuid
+  email        String         @unique
+  passwordHash String
+  sessions     OwnerSession[]
+  renewals     Renewal[]
+}
+
+model OwnerSession {
+  hash      String   @id
+  ownerId   String   @db.Uuid
+  owner     Owner    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@index([ownerId])
+}
+
+model Plan {
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String         @unique
+  priceAgorot   Int
+  durationDays  Int
+  branchLimit   Int
+  employeeLimit Int
+  subscriptions Subscription[]
+  renewals      Renewal[]
+}
+
+model Company {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String
+  slug         String         @unique
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  admins       CompanyAdmin[]
+  branches     Branch[]
+  employees    Employee[]
+  subscription Subscription?
+  distribution DistributionState?
+  distributionReceipts DistributionReceipt[]
+  distributionPhotos DistributionPhoto[]
+
+  @@index([createdAt, id])
+}
+
+model CompanyAdmin {
+  id           String           @id @default(uuid()) @db.Uuid
+  username     String           @unique
+  fullName     String
+  passwordHash String
+  companyId    String           @db.Uuid
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  sessions     CompanySession[]
+
+  @@index([companyId])
+}
+
+model CompanySession {
+  refreshHash String          @id
+  expiresAt   DateTime        @db.Timestamptz(3)
+  adminId     String?         @db.Uuid
+  admin       CompanyAdmin?   @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  employeeId String?         @db.Uuid
+  employee   Employee?       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeVersion Int?
+  branchVersion Int?
+  tokens      CompanyAccess[]
+
+  @@index([expiresAt])
+  @@index([adminId])
+  @@index([employeeId])
+}
+
+model CompanyAccess {
+  hash        String         @id
+  sessionHash String
+  session     CompanySession @relation(fields: [sessionHash], references: [refreshHash], onDelete: Cascade)
+  expiresAt   DateTime       @db.Timestamptz(3)
+
+  @@index([sessionHash, expiresAt])
+}
+
+model Subscription {
+  companyId String    @id @db.Uuid
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  planId    String    @db.Uuid
+  plan      Plan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  startsAt  DateTime  @db.Timestamptz(3)
+  endsAt    DateTime  @db.Timestamptz(3)
+  version   Int
+  renewals  Renewal[]
+
+  @@index([planId])
+}
+
+model Renewal {
+  key          String        @id @db.Uuid
+  companyId    String        @db.Uuid
+  subscription Subscription  @relation(fields: [companyId], references: [companyId], onDelete: Restrict)
+  planId       String        @db.Uuid
+  plan         Plan          @relation(fields: [planId], references: [id], onDelete: Restrict)
+  ownerId      String        @db.Uuid
+  owner        Owner         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  amountAgorot Int
+  method       PaymentMethod
+  reference    String
+  startsAt     DateTime      @db.Timestamptz(3)
+  endsAt       DateTime      @db.Timestamptz(3)
+  recordedAt   DateTime      @default(now()) @db.Timestamptz(3)
+  version      Int
+
+  @@index([companyId, recordedAt])
+  @@unique([companyId, version], map: "Renewal_company_version_unique")
+  @@index([planId])
+  @@index([ownerId])
+}
+
+model Branch {
+  id        String     @id @default(uuid()) @db.Uuid
+  companyId String     @db.Uuid
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  name      String
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @default(now()) @db.Timestamptz(3)
+  address   String     @default("")
+  phone     String     @default("")
+  active    Boolean    @default(true)
+  version   Int        @default(1)
+  employees Employee[]
+
+  @@unique([companyId, name])
+  @@unique([companyId, id])
+}
+
+model Employee {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  branchId  String   @db.Uuid
+  branch    Branch   @relation(fields: [companyId, branchId], references: [companyId, id], onDelete: Restrict)
+  fullName  String
+  username  String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @db.Timestamptz(3)
+  phone String @default("")
+  passwordHash String?
+  active Boolean @default(true)
+  version Int @default(1)
+  sessions CompanySession[]
+
+  @@unique([companyId, username])
+  @@index([companyId, branchId])
+}
+
+model DistributionState {
+  companyId String @id @db.Uuid
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  data Json
+}
+
+model DistributionReceipt {
+  companyId String @db.Uuid
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  actorScope String
+  key String @db.Uuid
+  fingerprint String
+  result Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([companyId, actorScope, key])
+}
+
+model DistributionPhoto {
+  companyId String @db.Uuid
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  id String @db.Uuid
+  branchId String @db.Uuid
+  accepted Boolean @default(false)
+  bytes Bytes
+
+  @@id([companyId, id])
+}
