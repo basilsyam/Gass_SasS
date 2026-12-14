@@ -1,0 +1,38 @@
+.install-app-button {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 100;
+  border: 0;
+  border-radius: 0.65rem;
+  padding: 0.75rem 1rem;
+  background: #0f766e;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 12px #0003;
+}
+
+.install-app-dialog {
+  max-width: min(90vw, 26rem);
+  border: 0;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  color: #102d3d;
+  font: inherit;
+  line-height: 1.7;
+  text-align: right;
+}
+
+.install-app-dialog::backdrop { background: #0008; }
+.install-app-dialog h2 { margin: 0; font-size: 1.2rem; }
+.install-app-dialog button {
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.6rem 1.2rem;
+  background: #0f766e;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
