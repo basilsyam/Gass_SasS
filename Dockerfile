@@ -15,7 +15,9 @@ RUN npm --prefix /app/backend ci --include=dev && npm cache clean --force
 
 COPY backend/prisma.config.ts ./backend/
 COPY backend/prisma ./backend/prisma
-COPY backend/dist ./backend/dist
+COPY backend/tsconfig.json ./backend/
+COPY backend/source ./backend/source
+RUN npm --prefix /app/backend run build
 COPY web ./web
 COPY deploy/Caddyfile.render /etc/caddy/Caddyfile
 COPY deploy/render-entrypoint.sh /app/deploy/render-entrypoint.sh

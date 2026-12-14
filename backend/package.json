@@ -8,7 +8,7 @@
   "scripts": {
     "generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
-    "build": "prisma generate && tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json",
     "start": "node dist/backend/src/main.js",
     "owner:create": "node dist/backend/src/create-owner.js",
     "test": "node --test test/*.test.mjs"
