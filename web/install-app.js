@@ -51,6 +51,7 @@
         dialog.showModal();
       }
     });
-    document.body.append(button, dialog);
+    document.getElementById('footer-install').append(button);
+    document.body.append(dialog);
   });
 })();

@@ -1,17 +1,54 @@
 .install-app-button {
-  position: fixed;
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  left: max(1rem, env(safe-area-inset-left));
-  z-index: 100;
-  border: 0;
+  border: 1px solid #527080;
   border-radius: 0.65rem;
-  padding: 0.75rem 1rem;
-  background: #0f766e;
+  padding: 0.6rem 1rem;
+  background: transparent;
   color: #fff;
   font: inherit;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 3px 12px #0003;
+}
+
+.site-footer {
+  background: #102d3d;
+  color: #fff;
+  padding: 1.75rem max(1rem, env(safe-area-inset-right)) calc(1.75rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
+.site-footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem 2rem;
+  flex-wrap: wrap;
+}
+
+.site-footer-about strong { font-size: 1.05rem; }
+.site-footer-about p { margin: 0.4rem 0 0; color: #c5d6dc; font-size: 0.9rem; }
+.site-footer-contact { display: grid; gap: 0.55rem; }
+.site-footer-contact > span { color: #c5d6dc; font-size: 0.9rem; }
+.site-footer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.site-footer-actions a, .site-footer-actions button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.site-footer-actions a { border-radius: 0.65rem; padding: 0.6rem 1rem; color: #fff; font-weight: 700; }
+.site-footer-actions .site-footer-whatsapp { background: #128c58; }
+.site-footer-actions .site-footer-call { background: #245466; }
+.site-footer-actions a:hover, .install-app-button:hover { filter: brightness(1.15); }
+.site-footer-phone { color: #d5e6e9; text-decoration: none; width: fit-content; }
+body:has(.worker nav) .site-footer { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+
+@media (max-width: 560px) {
+  .site-footer-inner { align-items: stretch; flex-direction: column; }
+  .site-footer-actions > a, .site-footer-actions > span { flex: 1 1 110px; }
+  .site-footer-actions > span:empty { display: none; }
+  .site-footer-actions button { width: 100%; }
 }
 
 .install-app-dialog {
