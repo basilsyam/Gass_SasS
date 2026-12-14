@@ -1,39 +1,46 @@
 import { z } from "zod";
 import { newPassword } from "../validation.js";
+const displayName = (label, limit = 120) => z.string().trim()
+    .min(1, `أدخل ${label}.`)
+    .max(limit, `الحد الأقصى لحقل ${label} هو ${limit} خانة.`);
+const planLimit = (label, max) => {
+    const message = `أدخل ${label} كعدد صحيح من 1 إلى ${max}.`;
+    return z.number(message).int(message).min(1, message).max(max, message);
+};
 export const ownerCredentials = z.object({
     email: z
-        .email()
-        .max(254)
+        .email("أدخل بريدًا إلكترونيًا صحيحًا لحساب المالك.")
+        .max(254, "البريد الإلكتروني يتجاوز 254 خانة.")
         .transform((value) => value.toLowerCase()),
-    password: z.string().min(12).max(128),
+    password: z.string().min(12, "أدخل كلمة مرور المالك من 12 خانة على الأقل.").max(128, "كلمة المرور تتجاوز 128 خانة."),
 });
 export const planInput = z.object({
-    name: z.string().trim().min(1).max(80),
-    priceAgorot: z.number().int().positive().max(100_000_000),
-    durationDays: z.number().int().min(1).max(366),
-    branchLimit: z.number().int().min(1).max(1_000),
-    employeeLimit: z.number().int().min(1).max(10_000),
+    name: displayName("اسم الباقة", 80),
+    priceAgorot: z.number().int().min(1, "أدخل سعرًا أكبر من صفر.").max(100_000_000, "الحد الأعلى لسعر الباقة مليون شيكل."),
+    durationDays: planLimit("مدة الباقة بالأيام", 366),
+    branchLimit: planLimit("حد الفروع", 1_000),
+    employeeLimit: planLimit("حد الموظفين", 10_000),
 });
 export const companyInput = z.object({
-    name: z.string().trim().min(1).max(120),
+    name: displayName("اسم الشركة"),
     slug: z
         .string()
         .trim()
-        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-        .min(2)
-        .max(60),
+        .min(2, "معرّف الشركة يحتاج إلى خانتين على الأقل.")
+        .max(60, "معرّف الشركة يتجاوز 60 خانة.")
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "اكتب معرّف الشركة بحروف إنجليزية صغيرة أو أرقام، ويمكن الفصل بشرطة مثل gas-company."),
     adminUsername: z
         .string()
         .trim()
-        .regex(/^[a-zA-Z0-9_.-]{3,64}$/)
+        .regex(/^[a-zA-Z0-9_.-]{3,64}$/, "اسم المستخدم من 3 إلى 64 خانة. استخدم حروفًا إنجليزية أو أرقامًا أو نقطة أو شرطة أو شرطة سفلية.")
         .transform((value) => value.toLowerCase()),
-    adminName: z.string().trim().min(1).max(120),
+    adminName: displayName("اسم مدير الشركة"),
     adminPassword: newPassword,
 });
 export const renewalInput = z.object({
     key: z.uuid(),
     companyId: z.uuid(),
-    planId: z.uuid(),
+    planId: z.uuid("اختر باقة من القائمة."),
     version: z.number().int().nonnegative(),
     method: z.enum(["CASH", "BANK_TRANSFER"]),
     reference: z.string().trim().max(100),
@@ -81,12 +88,12 @@ export const companyPage = z.object({
     page: z.coerce.number().int().nonnegative().max(100_000).default(0),
 });
 export const branchInput = z.object({
-    name: z.string().trim().min(1).max(120),
+    name: displayName("اسم الفرع"),
 });
 export const employeeInput = z.object({
-    fullName: z.string().trim().min(1).max(120),
+    fullName: displayName("اسم الموظف"),
     username: companyInput.shape.adminUsername,
-    branchId: z.uuid(),
+    branchId: z.uuid("اختر فرعًا للموظف."),
     password: newPassword.optional(),
 });
 export const branchResponse = branchInput.extend({ id: z.uuid() });

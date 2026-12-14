@@ -34,13 +34,13 @@ export const employeeSchema = branchSchema
     .omit({ address: true })
     .extend({ username: required, branch: required });
 export const newPassword = z
-    .string()
-    .min(12, "اختر كلمة مرور من 12 حرفًا على الأقل")
-    .max(128, "الحد الأقصى 128 حرفًا")
-    .refine((value) => value.trim().length > 0, "لا يمكن استخدام مسافات فقط");
+    .string("أدخل كلمة مرور من 12 إلى 128 خانة.")
+    .min(12, "كلمة المرور قصيرة. أدخل 12 خانة على الأقل من حروف أو أرقام أو رموز.")
+    .max(128, "كلمة المرور طويلة. الحد الأقصى 128 خانة.")
+    .refine((value) => value.trim().length > 0, "لا يمكن أن تتكوّن كلمة المرور من مسافات فقط.");
 export const passwordChange = z
     .object({
-    currentPassword: z.string().min(1).max(128),
+    currentPassword: z.string().min(1, "أدخل كلمة المرور الحالية.").max(128, "كلمة المرور الحالية تتجاوز 128 خانة."),
     newPassword,
 })
     .refine((data) => data.currentPassword !== data.newPassword, {

@@ -193,8 +193,15 @@ let PlatformController = class PlatformController {
             });
         }
         catch (error) {
-            if (databaseError(error, "P2002"))
-                throw new ConflictException("معرّف الشركة أو اسم مستخدم المدير مستخدم.");
+            if (databaseError(error, "P2002")) {
+                const existing = await this.db.company.findUnique({ where: { slug }, select: { id: true } });
+                if (existing)
+                    throw new ConflictException("معرّف الشركة مستخدم. اختر معرّفًا آخر.");
+                const admin = await this.db.companyAdmin.findUnique({ where: { username: adminUsername }, select: { id: true } });
+                if (admin)
+                    throw new ConflictException("اسم مستخدم المدير مستخدم. اختر اسم مستخدم آخر.");
+                throw new ConflictException("تعذر إنشاء الشركة بسبب تعارض البيانات. حدّث قائمة الشركات وحاول مجددًا.");
+            }
             throw error;
         }
     }

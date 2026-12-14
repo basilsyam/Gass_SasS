@@ -44,10 +44,7 @@ export async function prepareStaffChange(input) {
     if (input.kind !== "employees" ||
         !(input.action === "reset" || (!input.id && input.action === "save")))
         return undefined;
-    const parsed = newPassword.safeParse(input.data?.password);
-    if (!parsed.success)
-        throw new BadRequestException("اختر كلمة مرور للموظف بين 12 و128 حرفًا.");
-    return hashPassword(parsed.data);
+    return hashPassword(validate(newPassword, input.data?.password));
 }
 export async function changeTeam(tx, actor, input, plan, passwordHash) {
     const companyId = actor.companyId;

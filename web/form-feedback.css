@@ -1,0 +1,24 @@
+form .field-feedback:not([hidden]) {
+  display: block;
+  margin-block: 0.25rem;
+  line-height: 1.65;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-secondary, #475569);
+  overflow-wrap: anywhere;
+}
+
+form .field-feedback[role="alert"] {
+  color: var(--color-danger, #b42318);
+}
+
+form .field-feedback a {
+  display: inline;
+  color: var(--color-brand, #0f766e);
+  text-decoration: underline;
+}
+
+form [aria-invalid="true"][data-feedback] {
+  border-color: var(--color-danger, #b42318);
+  outline-color: var(--color-danger, #b42318);
+}

@@ -34,8 +34,13 @@ export const ownerCookie = { name: "gas_platform", path: "/api/v1/platform" };
 export const companyCookie = { name: "gas_company_refresh", path: "/api/v1" };
 export function validate(schema, input) {
     const result = schema.safeParse(input);
-    if (!result.success)
-        throw new BadRequestException("تحقق من الحقول المطلوبة.");
+    if (!result.success) {
+        // Only surface the application's localized validation messages.
+        const messages = result.error.issues
+            .map(issue => issue.message)
+            .filter(message => /^\p{Script=Arabic}/u.test(message));
+        throw new BadRequestException(messages[0] ?? "تعذر حفظ البيانات. راجع الحقول المطلوبة وصيغة القيم المدخلة.");
+    }
     return result.data;
 }
 export function origin() {

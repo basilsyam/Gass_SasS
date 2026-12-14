@@ -22,17 +22,17 @@ const credentials = z.object({
     username: z
         .string()
         .trim()
-        .min(1)
-        .max(64)
+        .min(1, "أدخل اسم المستخدم.")
+        .max(64, "اسم المستخدم يتجاوز 64 خانة.")
         .transform((value) => value.toLowerCase()),
-    password: z.string().min(1).max(128),
+    password: z.string().min(1, "أدخل كلمة المرور.").max(128, "كلمة المرور تتجاوز 128 خانة."),
     companySlug: z
         .string()
         .trim()
         .toLowerCase()
-        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-        .min(2)
-        .max(60)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "راجع معرّف الشركة. مثال صحيح هو gas-company.")
+        .min(2, "معرّف الشركة يحتاج إلى خانتين على الأقل.")
+        .max(60, "معرّف الشركة يتجاوز 60 خانة.")
         .optional(),
 });
 const authRelations = {
@@ -136,7 +136,9 @@ let CompanySessions = class CompanySessions {
         if (!(await verifyPassword(input.password, account?.passwordHash ?? undefined)) ||
             !account ||
             (employee && (!employee.active || !employee.branch.active)))
-            throw new UnauthorizedException("بيانات الدخول غير صحيحة أو الحساب غير نشط.");
+            throw new UnauthorizedException(input.companySlug
+                ? "تعذّر الدخول. راجع معرّف الشركة واسم المستخدم وكلمة المرور. إذا كنت مدير الشركة فاترك المعرّف فارغًا."
+                : "تعذّر الدخول. راجع اسم المستخدم وكلمة المرور. إذا كنت موظفًا فأدخل معرّف الشركة أيضًا.");
         active(account.company.subscription);
         const refresh = token();
         const access = token();
