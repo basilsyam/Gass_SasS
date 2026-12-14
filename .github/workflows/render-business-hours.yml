@@ -1,0 +1,22 @@
+name: Keep Render available during distribution hours
+
+on:
+  schedule:
+    - cron: '*/12 7-20 * * *'
+      timezone: 'Asia/Hebron'
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Request the app manifest during local business hours
+        shell: bash
+        run: |
+          hour=$(TZ=Asia/Hebron date +%H)
+          if (( 10#$hour >= 7 && 10#$hour < 21 )); then
+            curl --head --fail --silent --show-error --max-time 85 \
+              --output /dev/null https://gass-sass.onrender.com/manifest.webmanifest
+          fi
