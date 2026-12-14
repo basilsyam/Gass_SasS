@@ -91,8 +91,12 @@ export function manage(db, user, p) {
                 if (rows.some((x) => x.signature === signature))
                     fail("سبق استيراد هذا الكشف في التاريخ نفسه");
                 Object.assign(item, { active: true, imported: true, signature });
-                for (const { name, id, code, phone } of checked)
-                    db.people.push({ key: uid(), batch: item.id, name, id, code, phone });
+                for (const { name, id, code, phone, sheetDate, cylinderSize } of checked) {
+                    const person = { key: uid(), batch: item.id, name, id, code, phone };
+                    if (sheetDate !== undefined)
+                        Object.assign(person, { sheetDate, cylinderSize });
+                    db.people.push(person);
+                }
                 event = "إنشاء كشف واستيراد Excel";
             }
             Object.assign(item, values);
@@ -209,8 +213,9 @@ export function readDirectory(db, u, path, q) {
         })
             .filter((r) => (!branch || r.branch === branch) &&
             (!q.status || q.status === r.status) &&
-            (!q.operations || r.branch))
-            .sort((a, b) => a.name.localeCompare(b.name, "ar"));
+            (!q.operations || r.branch));
+        if (q.sort !== "sheet")
+            rows.sort((a, b) => a.name.localeCompare(b.name, "ar"));
         if (q.desc === "true")
             rows.reverse();
         return send(page(rows, q));
