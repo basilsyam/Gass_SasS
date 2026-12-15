@@ -13,6 +13,7 @@ function project(db, r, u) {
     return {
         person: {
             ...r,
+            ...(r.cells ? {labels: db.batches.find(b => b.id === r.batch)?.sheetMapping?.map(c => c.label)} : {}),
             branch: other ? "" : o?.branch || "",
             availability: other
                 ? "UNAVAILABLE_OTHER_BRANCH"

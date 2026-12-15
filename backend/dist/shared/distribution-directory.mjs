@@ -79,6 +79,16 @@ export function manage(db, user, p) {
         if (kind === "batches") {
             const values = batchSchema.parse(data);
             if (!old) {
+                const profile = data.sheetMapping && z.array(z.object({
+                    label: z.string().min(1).max(255).refine(s => !/^(?:الحال[ةه]|حال[ةه]|status)$/iu.test(s.trim())),
+                    role: z.enum(["code", "id", "phone", "name", "extra", "sheetDate", "cylinderSize"]),
+                })).min(1).max(256).parse(data.sheetMapping);
+                if (profile) {
+                    const roles = profile.map(c => c.role).filter(role => role !== "extra");
+                    if (!["code", "id", "phone", "name"].every(role => roles.includes(role)) ||
+                        new Set(roles).size !== roles.length || p.rows.some(row => row.cells?.length !== profile.length))
+                        fail("تحقق من ربط الأعمدة وعدد الخانات");
+                }
                 const checked = validate(member.array().min(1).max(maxMembers).parse(p.rows));
                 if (checked.some((r) => r.errors))
                     fail("صحح صفوف الكشف أولًا");
@@ -91,10 +101,16 @@ export function manage(db, user, p) {
                 if (rows.some((x) => x.signature === signature))
                     fail("سبق استيراد هذا الكشف في التاريخ نفسه");
                 Object.assign(item, { active: true, imported: true, signature });
-                for (const { name, id, code, phone, sheetDate, cylinderSize } of checked) {
+                if (profile)
+                    item.sheetMapping = profile;
+                for (const { name, id, code, phone, sheetDate, cylinderSize, cells } of checked) {
                     const person = { key: uid(), batch: item.id, name, id, code, phone };
+                    if (profile)
+                        person.cells = cells;
                     if (sheetDate !== undefined)
-                        Object.assign(person, { sheetDate, cylinderSize });
+                        person.sheetDate = sheetDate;
+                    if (cylinderSize !== undefined)
+                        person.cylinderSize = cylinderSize;
                     db.people.push(person);
                 }
                 event = "إنشاء كشف واستيراد Excel";
@@ -166,6 +182,7 @@ export function readDirectory(db, u, path, q) {
     }
     if (path === "/catalog")
         return send({
+            sheetMappings: admin ? db.batches.filter(batch => batch.sheetMapping).map(batch => batch.sheetMapping) : [],
             name: u.name,
             transferOptions: db.transferOptions,
             branch: b?.name || "",
@@ -193,10 +210,13 @@ export function readDirectory(db, u, path, q) {
     if (path === "/beneficiaries") {
         if (q.branch && (!admin || !branch))
             fail("غير مصرح", 403);
+        const labels = db.batches.find(batch => batch.id === q.batch)?.sheetMapping?.map(column => column.label);
         const rows = db.people
             .filter((r) => r.batch === q.batch &&
             [r.name, r.id, r.code, r.phone].some((x) => x.includes(q.q || "")))
             .map((r) => {
+            if (labels && r.cells)
+                r = { ...r, labels };
             const op = db.ops[r.key];
             if (op && !admin && op.branch !== u.branch)
                 return {

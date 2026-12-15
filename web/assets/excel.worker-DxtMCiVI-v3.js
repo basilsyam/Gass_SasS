@@ -94,93 +94,85 @@ const aliases = new Map();
 for (const [key, names] of Object.entries(headers)) {
     for (const name of names) aliases.set(es(name), key);
 }
-const classic = ["code", "id", "name", "phone"];
-const extended = ["serial", "sheetDate", "id", "name", "phone", "cylinderSize"];
 
-function layout(sheet) {
-    let best = { score: -1, missing: classic };
-    for (let line = 1; line <= Math.min(50, sheet.rowCount); line++) {
-        const columns = {};
-        sheet.getRow(line).eachCell((cell, index) => {
-            const key = aliases.get(es(cell.text));
-            if (key) columns[key] = key in columns ? -1 : index;
+for (const [role, names] of Object.entries({
+    code:["#","م","الرقم التسلسلي","مسلسل","التسلسل","code","serial"],
+    id:["identity","id","identity number"], name:["name","full name","اسم رب الأسرة"],
+    phone:["رقم الموبايل","الموبايل","موبايل","mobile","phone","mobile number"],
+    sheetDate:["date"], cylinderSize:["cylinder size"]
+})) for (const name of names) aliases.set(es(name.toLowerCase()), role);
+
+const required = ["code","id","name","phone"];
+const normalized = s => es(s.trim().toLowerCase());
+const status = s => ["الحاله","حاله","status"].includes(normalized(s));
+function describe(sheet, requested) {
+    let best = {score:-1};
+    const start = requested || 1, end = requested || Math.min(sheet.rowCount,50);
+    for(let line=start;line<=end;line++) {
+        const columns=[];
+        let score=0;
+        sheet.getRow(line).eachCell((cell,index)=>{
+            if(cell.isMerged && cell.master.address !== cell.address) return;
+            const label=cell.text.trim();
+            if(!label || status(label)) return;
+            const role=aliases.get(normalized(label)) || "extra";
+            if(role!=="extra") score+=10;
+            columns.push({label,index,role});
         });
-        const detailed = !columns.code && (columns.serial || columns.sheetDate || columns.cylinderSize);
-        const keys = detailed ? extended : classic;
-        const missing = keys.filter(key => !(columns[key] > 0));
-        const score = keys.length - missing.length;
-        const candidate = { columns, line, missing, score, keys };
-        if (!missing.length) return candidate;
-        if (score > best.score) best = candidate;
+        if(columns.length>256) throw Error("أقصى عدد للأعمدة 256");
+        if(columns.length>1) score+=2;
+        if(columns.length && score>best.score) best={line,columns,score};
     }
+    if(!best.columns) throw Error("اختر صف عناوين يحتوي على أعمدة");
     return best;
 }
-
-function readValue(cell, key) {
-    if (cell.type === yr.ValueType.Formula || cell.type === yr.ValueType.Error) return "";
-    if (key === "sheetDate" && cell.value instanceof Date) {
-        return Number.isFinite(cell.value.getTime()) ? cell.value.toISOString().slice(0, 10) : "";
-    }
-    if (key === "cylinderSize" && typeof cell.value === "number") return String(cell.value);
-    return Dc(cell);
+function cellText(cell) {
+    if(cell.value instanceof Date) return cell.value.toISOString().slice(0,10);
+    if(cell.type===yr.ValueType.Formula) return cell.result == null ? "" : String(cell.result);
+    if(typeof cell.value==="number" && /^0+$/.test(cell.numFmt||"")) return Dc(cell);
+    return cell.text;
 }
-
-function readRows(sheet, header) {
-    const rows = [];
-    const detailed = header.keys === extended;
-    sheet.eachRow((row, line) => {
-        if (line <= header.line) return;
-        const values = {};
-        let populated = false;
-        for (const key of header.keys) {
-            const cell = row.getCell(header.columns[key]);
-            if (cell.text.trim() || cell.type === yr.ValueType.Formula) populated = true;
-            values[key] = readValue(cell, key);
-        }
-        if (!populated) return;
-        if (rows.length >= Nc) throw new RangeError("row-limit");
-        if (detailed) {
-            values.code = values.serial;
-            delete values.serial;
-        }
-        rows.push({ line, ...values });
-        if (rows.length % 500 === 0) self.postMessage({ progress: line + "/" + sheet.rowCount });
+function parseRows(sheet,line,columns) {
+    const rows=[];
+    sheet.eachRow((row,n)=>{
+        if(n<=line) return;
+        const cells=columns.map(c=>cellText(row.getCell(c.index)));
+        if(!cells.some(s=>s.trim())) return;
+        if(rows.length>=Nc) throw Error("تجاوز الكشف حد 50,000 مواطن");
+        const record={line:n,cells};
+        columns.forEach(({role},i)=>{
+            if(role!=="extra" && (required.includes(role)||cells[i].trim())) record[role]=cells[i].trim();
+        });
+        rows.push(record);
     });
     const checked = Pc(rows);
-    if (detailed) {
-        for (const row of checked) {
-            const errors = [row.errors.replace("الرمز مفقود", "الرقم التسلسلي مفقود").replace("رمز مكرر", "رقم تسلسلي مكرر")];
-            if (!row.sheetDate || row.sheetDate.length > 64) errors.push("تاريخ الكشف مفقود أو غير صالح");
-            if (!row.cylinderSize || row.cylinderSize.length > 64) errors.push("حجم الأسطوانة مفقود أو غير صالح");
-            row.errors = errors.filter(Boolean).join("، ");
+    for (const row of checked) {
+        const messages = row.errors ? [row.errors] : [];
+        for (const [index,column] of columns.entries()) {
+            const length = row.cells[index].length;
+            if (length > 32767 || (["sheetDate","cylinderSize"].includes(column.role) && length > 64))
+                messages.push("القيمة طويلة في عمود «"+column.label+"»");
         }
+        row.errors = messages.join("، ");
     }
     return checked;
 }
-
 let workbook;
-self.onmessage = async ({ data }) => {
+self.onmessage=async ({data})=>{
     try {
-        if (data.file) {
-            workbook = new yr.Workbook();
+        if(data.file){
+            workbook=new yr.Workbook();
             await workbook.xlsx.load(await data.file.arrayBuffer());
-            const sheets = workbook.worksheets.map(sheet => sheet.name);
-            const matches = workbook.worksheets.filter(sheet => !layout(sheet).missing.length);
-            self.postMessage({ sheets, selected: matches.length === 1 ? matches[0].name : sheets.length === 1 ? sheets[0] : "" });
+            const sheets=workbook.worksheets.map(s=>s.name);
+            self.postMessage({sheets,selected:sheets.length===1?sheets[0]:""});
             return;
         }
-        const sheet = workbook.getWorksheet(data.sheet);
-        const header = layout(sheet);
-        if (header.missing.length) {
-            const missing = header.missing.map(key => headers[key][0]).join("، ");
-            self.postMessage({ error: "أعمدة مفقودة أو مكررة في الكشف: " + missing });
-            return;
-        }
-        self.postMessage({ rows: readRows(sheet, header) });
-    } catch (error) {
-        self.postMessage({ error: error.message === "row-limit"
-            ? "تجاوزت الورقة 50,000 مواطن. راجع الكشف قبل الاستيراد."
-            : "تعذرت قراءة الملف. تحقق من صيغة Excel ومحتوى الورقة." });
-    }
+        const sheet=workbook.getWorksheet(data.sheet);
+        const header=describe(sheet,data.line);
+        if(!data.roles){self.postMessage({header,sheet:data.sheet});return;}
+        const columns=header.columns.map((col,i)=>({...col,role:data.roles[i]}));
+        const rows=parseRows(sheet,header.line,columns);
+        self.postMessage({rows,token:data.token});
+    }catch(error){self.postMessage({error:error.message||"تعذرت قراءة الملف"});}
 };
 })();

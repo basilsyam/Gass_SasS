@@ -63,9 +63,10 @@ export const member = z.object({
     name: z.string(),
     id: z.string(),
     phone: z.string(),
+    cells: z.array(z.string().max(32767)).max(256).optional(),
     sheetDate: z.string().trim().min(1).max(64).optional(),
     cylinderSize: z.string().trim().min(1).max(64).optional(),
-}).refine(row => (row.sheetDate === undefined) === (row.cylinderSize === undefined), "تاريخ الكشف وحجم الأسطوانة مطلوبان معًا.");
+});
 export function validate(rows) {
     const ids = new Map(), codes = new Map();
     const clean = rows.map((r) => ({
